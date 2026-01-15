@@ -46,10 +46,10 @@ if __name__ == '__main__':
     df = pd.read_csv('netflix_titles.csv')
     df['textual_representation'] = df.apply(create_textual_representation, axis=1)
 
-    if parser.parse_args():
+    if parser.parse_args().train:
         train(df)
-    else:
-        index = faiss.read_index('index')
+
+    index = faiss.read_index('index')
 
     favourite_movie = df.iloc[1358]
     response = requests.post(
@@ -61,7 +61,8 @@ if __name__ == '__main__':
 
     embedding = np.array([response.json()['embedding']], dtype='float32')
     D, I = index.search(embedding, 5)
+    print(I.flatten())
     best_matches = np.array(df['textual_representation'])[I.flatten()]
-    for match in best_matches:
-        print(match)
-        print('---')
+    # for match in best_matches:
+    #     print(match)
+    #     print('---')
