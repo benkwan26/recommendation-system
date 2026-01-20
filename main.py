@@ -37,6 +37,7 @@ def train(df):
         embedding = response.json()['embedding']
         X[i] = np.array(embedding)
 
+    index.add(X)
     faiss.write_index(index, 'index')
 
 if __name__ == '__main__':
@@ -61,8 +62,8 @@ if __name__ == '__main__':
 
     embedding = np.array([response.json()['embedding']], dtype='float32')
     D, I = index.search(embedding, 5)
-    print(I.flatten())
+
     best_matches = np.array(df['textual_representation'])[I.flatten()]
-    # for match in best_matches:
-    #     print(match)
-    #     print('---')
+    for match in best_matches:
+        print(match)
+        print('---')
