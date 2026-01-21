@@ -44,7 +44,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--train', action='store_true', help='Train the FAISS index')
 
-    df = pd.read_csv('netflix_titles.csv')
+    df = pd.read_csv('data/netflix_titles.csv')
     df['textual_representation'] = df.apply(create_textual_representation, axis=1)
 
     if parser.parse_args().train:

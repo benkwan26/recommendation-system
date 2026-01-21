@@ -1,46 +1,12 @@
 import streamlit as st
-from streamlit_extras.card import card
 import pandas as pd
 import numpy as np
 import faiss
 import requests
 import os
 
-# GITHUB_TOKEN = os.environ["GITHUB_TOKEN"]
-DF = pd.read_csv('netflix_titles_with_textual_representation.csv')
+DF = pd.read_csv('data/netflix_titles_with_textual_representation.csv')
 MOVIE_TITLES = DF['title'].tolist()
-
-def get_recommendation(movie_title, num_recommendations):
-    # response = requests.post(
-    #     "https://models.inference.ai.azure.com/embeddings",
-    #     headers={
-    #         "Authorization": f"Bearer {GITHUB_TOKEN}",
-    #         "Content-Type": "application/json",
-    #     },
-    #     json={
-    #         "model": "text-embedding-3-small",
-    #         "input": representation,
-    #     },
-    #     timeout=30,
-    # )
-    # response.raise_for_status()
-    # embedding = response.json()["data"][0]["embedding"]
-
-    index = faiss.read_index('index')
-
-    favourite_movie = DF[DF['title'] == movie_title]
-    response = requests.post(
-        'http://localhost:11434/api/embeddings',
-        json={'model': 'llama2',
-            'prompt': favourite_movie['textual_representation'].iloc[0]
-        }
-    )
-
-    embedding = np.array([response.json()['embedding']], dtype='float32')
-    _, I = index.search(embedding, num_recommendations)
-    best_matches = np.array(DF['textual_representation'])[I.flatten()]
-
-    return best_matches
 
 def parse_movie_string(s):
     result = {}
@@ -57,6 +23,31 @@ def parse_movie_string(s):
     result["Description"] = description
     
     return result
+
+def get_recommendation(movie_title, num_recommendations):
+    results = []
+    index = faiss.read_index('index')
+
+    favourite_movie = DF[DF['title'] == movie_title]
+    response = requests.post(
+        'http://localhost:11434/api/embeddings',
+        json={'model': 'llama2',
+            'prompt': favourite_movie['textual_representation'].iloc[0]
+        }
+    )
+
+    embedding = np.array([response.json()['embedding']], dtype='float32')
+    _, I = index.search(embedding, num_recommendations + 1)
+    best_matches = np.array(DF['textual_representation'])[I.flatten()]
+
+    # Filter out self-match
+    for movie in best_matches:
+        movie_dict = parse_movie_string(movie)
+
+        if movie_dict["Title"] != movie_title:
+            results.append(movie_dict)
+
+    return results
 
 def movie_card(movie):
     director = movie.get("Director", "Unknown")
@@ -105,7 +96,6 @@ with st.form("movie_form"):
     movie_input = st.selectbox("Enter a movie title:", options=MOVIE_TITLES, index=None, placeholder="Start typing...", help="We’ll recommend from the movies we know best.")
     num_recommendations = st.slider("Number of recommendations", 3, 10, 5)
 
-    # Every form must have a submit button.
     submitted = st.form_submit_button("Find Recommendations")
     if submitted:
         with st.spinner("Finding recommendations..."):
@@ -113,9 +103,7 @@ with st.form("movie_form"):
                 best_matches = get_recommendation(movie_input, num_recommendations)
                 st.success("Here are some movies you might like based on your input!")
                 for movie in best_matches:
-                    movie_dict = parse_movie_string(movie)
-
                     with st.container():
-                        movie_card(movie_dict)
+                        movie_card(movie)
             except Exception as e:
                 st.error(f"An error occurred: {e}")
